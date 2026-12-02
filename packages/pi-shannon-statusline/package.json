@@ -1,6 +1,6 @@
 {
   "name": "pi-shannon-statusline",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Cyberpunk terminal HUD for Pi \u2014 ported from shannon-statusline for Claude Code",
   "license": "MIT",
   "type": "module",
@@ -38,6 +38,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
     "undici": "^8.12.3",
     "minimatch": "11.0.10"
   }
