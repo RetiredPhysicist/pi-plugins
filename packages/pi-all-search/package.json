@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "tsx": "^4.23.15",
-    "typebox": "1.4.7",
+    "typebox": "1.4.8",
     "typescript": "^7.0.2"
   },
   "overrides": {
