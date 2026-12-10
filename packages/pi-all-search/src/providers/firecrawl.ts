@@ -6,11 +6,12 @@ export class FirecrawlProvider implements SearchProvider {
   name = "firecrawl";
   constructor(private apiKey?: string) {}
 
-  async search(query: string, maxResults: number): Promise<{ results: SearchResult[] }> {
+  async search(query: string, maxResults: number, signal?: AbortSignal): Promise<{ results: SearchResult[] }> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
     const resp = await fetch("https://api.firecrawl.dev/v1/search", {
       method: "POST",
+      signal,
       headers,
       body: JSON.stringify({ query, limit: maxResults }),
     });

@@ -6,9 +6,10 @@ export class AnysearchProvider implements SearchProvider {
   name = "anysearch";
   constructor(private apiKey: string) {}
 
-  async search(query: string, maxResults: number): Promise<{ results: SearchResult[] }> {
+  async search(query: string, maxResults: number, signal?: AbortSignal): Promise<{ results: SearchResult[] }> {
     const resp = await fetch("https://api.anysearch.com/mcp", {
       method: "POST",
+      signal,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${this.apiKey}`,

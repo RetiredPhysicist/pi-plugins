@@ -63,6 +63,7 @@ async function executeSingleSearch(
   requestedProvider?: string,
   signal?: AbortSignal,
 ): Promise<{ results: SearchResult[]; provider: string; intent: SearchIntent }> {
+  signal?.throwIfAborted();
   const intent = classifyIntent(query);
   const route = routeIntent(intent, providers, requestedProvider);
 
@@ -79,24 +80,29 @@ async function executeSingleSearch(
   if (primary) {
     try {
       const resp = await runProvider(route.primary, primary);
+      signal?.throwIfAborted();
       allResults = resp.results;
     } catch (err) {
+      signal?.throwIfAborted();
       errors.push(`${route.primary}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
   if (allResults.length === 0) {
     for (const name of route.secondary) {
+      signal?.throwIfAborted();
       const p = providers.get(name);
       if (!p) continue;
       try {
         const resp = await runProvider(name, p);
+        signal?.throwIfAborted();
         allResults = resp.results;
         if (allResults.length > 0) {
           usedProvider = name;
           break;
         }
       } catch (err) {
+        signal?.throwIfAborted();
         errors.push(`${name}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
@@ -109,7 +115,7 @@ async function executeSingleSearch(
   return { results: deduplicateResults(allResults), provider: usedProvider, intent: route.intent };
 }
 
-async function executeSingleSearchWithTimeout(
+export async function executeSingleSearchWithTimeout(
   providers: Map<string, SearchProvider>,
   query: string,
   maxResults: number,
@@ -117,18 +123,14 @@ async function executeSingleSearchWithTimeout(
   signal?: AbortSignal,
   timeoutMs: number = 8000,
 ): Promise<{ results: SearchResult[]; provider: string; intent: SearchIntent }> {
-  let timer: NodeJS.Timeout;
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`Search timed out after ${timeoutMs}ms`)), timeoutMs);
-  });
-
-  return Promise.race([
-    executeSingleSearch(providers, query, maxResults, requestedProvider, signal).then((res) => {
-      clearTimeout(timer);
-      return res;
-    }),
-    timeoutPromise,
-  ]);
+  const deadline = new AbortController();
+  const combined = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;
+  const timer = setTimeout(() => deadline.abort(new Error(`Search timed out after ${timeoutMs}ms`)), timeoutMs);
+  try {
+    return await executeSingleSearch(providers, query, maxResults, requestedProvider, combined);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function registerWebSearchTool(pi: ExtensionAPI): void {
@@ -187,6 +189,7 @@ export function registerWebSearchTool(pi: ExtensionAPI): void {
     }),
 
     async execute(_toolCallId, params, signal, onUpdate) {
+      signal?.throwIfAborted();
       const maxResults = Math.min(Math.max(params.max_results ?? DEFAULT_RESULTS, MIN_RESULTS), MAX_RESULTS);
 
       const queryList = (Array.isArray(params.queries) ? params.queries : [])
@@ -236,6 +239,7 @@ export function registerWebSearchTool(pi: ExtensionAPI): void {
               const r = await executeSingleSearchWithTimeout(providers, q, maxResults, requestedProvider, signal);
               return { query: q, results: r.results, provider: r.provider, intent: r.intent };
             } catch (err) {
+              signal?.throwIfAborted();
               return { query: q, results: [] as SearchResult[], provider: "error", intent: "general" as SearchIntent, error: err instanceof Error ? err.message : String(err) };
             }
           }),
@@ -255,7 +259,7 @@ export function registerWebSearchTool(pi: ExtensionAPI): void {
         responsePayload = { content: [{ type: "text", text }], details: { query, intent, provider, resultCount: results.length } };
       }
 
-      searchCache.set(cacheKey, responsePayload);
+      if (!responsePayload.details?.errors?.length) searchCache.set(cacheKey, responsePayload);
       return responsePayload;
     },
 

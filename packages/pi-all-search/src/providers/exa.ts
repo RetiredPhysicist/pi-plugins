@@ -6,9 +6,10 @@ export class ExaProvider implements SearchProvider {
   name = "exa";
   constructor(private apiKey: string) {}
 
-  async search(query: string, maxResults: number): Promise<{ results: SearchResult[] }> {
+  async search(query: string, maxResults: number, signal?: AbortSignal): Promise<{ results: SearchResult[] }> {
     const resp = await fetch("https://api.exa.ai/search", {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json", "x-api-key": this.apiKey },
       body: JSON.stringify({
         query,
