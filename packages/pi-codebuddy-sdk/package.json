@@ -56,7 +56,7 @@
     "semver": "7.8.6",
     "cross-spawn": "7.1.2",
     "undici": "^8.12.3",
-    "minimatch": "11.0.10"
+    "minimatch": "11.0.31"
   },
   "pi": {
     "extensions": [
